@@ -1102,6 +1102,7 @@
       <input type="text" class="budget-input" id="editFpAmount" placeholder="Monto aprox.">
       <input type="text" class="budget-input" id="editFpDueDay" placeholder="Día venc.">
       <select id="editFpCat"></select>
+      <select id="editFpMethod" title="Método de pago de este mes"></select>
       <button id="saveFpEditBtn">Guardar</button>
       <button id="cancelFpEditBtn" class="edit-cancel">Cancelar</button>
     </div>
@@ -2219,6 +2220,8 @@
           let touched = false;
           movements.forEach(mv => { if(mv.method === oldName){ mv.method = v.n; touched = true; } });
           if(touched) await saveMovements();
+          fixedPayments.forEach(fp => Object.keys(fp.methodByMonth || {}).forEach(k => { if(fp.methodByMonth[k] === oldName) fp.methodByMonth[k] = v.n; }));
+          await saveFixedPayments();
         }
         savePaymentMethods(); renderPaymentMethods(); renderFinanzas();
       });
@@ -3820,6 +3823,12 @@
     if((fp.paidMonths||[]).includes(mk)) return true;
     return monthMovements(d).some(mv => fixedPaymentMatch(fp, mv));
   }
+  // El método sale del gasto que cuenta como pago; si se marcó pagado a mano, del propio pago fijo.
+  function fixedPaymentMethod(fp){
+    const mv = monthMovements(viewDate).find(m => fixedPaymentMatch(fp, m));
+    if(mv) return mv.method || '';
+    return (fp.methodByMonth || {})[monthKeyOf(viewDate)] || '';
+  }
   function fixedPaymentActualAmount(fp, forDate){
     const match = monthMovements(forDate || viewDate).find(mv => fixedPaymentMatch(fp, mv));
     return match ? match.amount : null;
@@ -3851,6 +3860,13 @@
     catSel.innerHTML = categories.map(c => `<option value="${c.key}">${c.icon} ${c.label}</option>`).join('');
     catSel.value = fp.category;
     document.getElementById('editFpRow').dataset.id = id;
+    const metSel = document.getElementById('editFpMethod');
+    const actual = fixedPaymentMethod(fp);
+    const metodos = paymentMethods.slice();
+    if(actual && !metodos.includes(actual)) metodos.push(actual);
+    metSel.innerHTML = '<option value="">Método de pago</option>' + metodos.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+    metSel.value = actual;
+    metSel.dataset.inicial = actual;
     newFpRow.style.display = 'none';
     document.getElementById('editFpRow').style.display = 'flex';
     ubicarFpEdit();
@@ -4798,8 +4814,8 @@
       const dueText = fp.dueDay > 0 ? ` · vence día ${fp.dueDay}` : '';
       const statusText = paid ? '✅ Pagado' : (overdue ? '⚠️ Atrasado' : '⏳ Pendiente');
       const statusClass = paid ? 'fp-paid' : (overdue ? 'fp-overdue' : '');
-      const pago = monthMovements(viewDate).find(mv => fixedPaymentMatch(fp, mv));
-      const methodText = pago ? ` · ${pago.method ? '💳 ' + escapeHtml(pago.method) : 'sin método'}` : '';
+      const metodo = fixedPaymentMethod(fp);
+      const methodText = metodo ? ` · 💳 ${escapeHtml(metodo)}` : (paid ? ' · sin método' : '');
       card.dataset.id = fp.id;
       card.innerHTML = `
         <div class="fp-left">
@@ -5510,7 +5526,19 @@
     const dueDay = parseInt(document.getElementById('editFpDueDay').value.replace(/[^\d]/g,''), 10) || 0;
     const category = document.getElementById('editFpCat').value;
     if(!name){ alert('Ponele un nombre al pago fijo.'); return; }
+    // El gasto asociado se busca antes de cambiar nombre, monto o categoría.
+    const metSel = document.getElementById('editFpMethod');
+    const mvPago = monthMovements(viewDate).find(m => fixedPaymentMatch(fp, m));
     fp.icon = icon; fp.name = name; fp.amount = amount; fp.dueDay = dueDay; fp.category = category;
+    if(metSel.value !== metSel.dataset.inicial){
+      if(mvPago){
+        if(metSel.value) mvPago.method = metSel.value; else delete mvPago.method;
+        await saveMovements();
+      } else {
+        fp.methodByMonth = fp.methodByMonth || {};
+        if(metSel.value) fp.methodByMonth[monthKeyOf(viewDate)] = metSel.value; else delete fp.methodByMonth[monthKeyOf(viewDate)];
+      }
+    }
     await saveFixedPayments();
     document.getElementById('editFpRow').style.display = 'none';
     render();
