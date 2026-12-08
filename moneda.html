@@ -1768,6 +1768,11 @@
     // y si hay más de una coincidencia, gana la más específica (la más larga).
     const norm = normalize(text);
     let best = null, bestLen = 0;
+    for(const fp of fixedPayments){
+      const nf = normalize(fp.name);
+      if(nf && containsWholeWord(norm, nf) && nf.length > bestLen && categories.some(c => c.key === fp.category)){ best = fp.category; bestLen = nf.length; }
+    }
+    if(best) return best;
     for(const cat of categories){
       if(cat.key === 'otros') continue;
       for(const w of (cat.words||[])){
@@ -2188,7 +2193,7 @@
     }
     return tocados;
   }
-  async function saveFixedPayments(){ try{ localStorage.setItem('moneda_fixedpayments', JSON.stringify(fixedPayments)); markLocalChange(); } catch(e){ console.error(e); } }
+  async function saveFixedPayments(){ try{ localStorage.setItem('moneda_fixedpayments', JSON.stringify(fixedPayments)); markLocalChange(); updateRawHistory(); } catch(e){ console.error(e); } }
   async function savePaymentMethods(){ try{ localStorage.setItem('moneda_payment_methods', JSON.stringify(paymentMethods)); markLocalChange(); } catch(e){ console.error(e); } }
   function saveFinConfig(){ try{ localStorage.setItem('moneda_fin_config', JSON.stringify(finConfig)); markLocalChange(); }catch(e){} }
   function saveFinGoals(){ try{ localStorage.setItem('moneda_fin_goals', JSON.stringify(finGoals)); markLocalChange(); }catch(e){} }
@@ -3756,6 +3761,14 @@
     const normToken = normalize(token);
     const seen = new Set();
     const opts = [];
+    fixedPayments.forEach(fp => {
+      if(token && !normalize(fp.name).split(/\s+/).some(p => p.startsWith(normToken))) return;
+      const full = prefix + fp.name;
+      const key = full.trim().toLowerCase();
+      if(seen.has(key)) return;
+      seen.add(key);
+      opts.push(`<option value="${escapeHtml(full)}">${escapeHtml(fp.icon + ' Pago fijo')}</option>`);
+    });
     categories.forEach(cat => {
       (cat.words || []).forEach(w => {
         if(token && !normalize(w).startsWith(normToken)) return;
@@ -3780,6 +3793,20 @@
     if(!normToken || /^[\d.,]+$/.test(normToken)){ wrap.innerHTML = ''; return; }
     const seen = new Set();
     const matches = [];
+    fixedPayments.forEach(fp => {
+      const nf = normalize(fp.name);
+      // Cuántas palabras ya escritas son el comienzo del nombre ("vili mono"), para no repetirlas al completar.
+      let usadas = 0;
+      for(let k = tokens.length; k > 0; k--){
+        const escrito = normalize(tokens.slice(-k).join(' '));
+        if(nf.startsWith(escrito)){ usadas = k; break; }
+      }
+      if(!usadas && nf.split(/\s+/).some(p => p.startsWith(normToken))) usadas = 1;
+      if(usadas && !normalize(value).endsWith(nf) && !seen.has(nf)){
+        seen.add(nf);
+        matches.push({ word:fp.name, icon:fp.icon, usadas });
+      }
+    });
     categories.forEach(cat => {
       (cat.words||[]).forEach(w => {
         const normW = normalize(w);
@@ -3791,11 +3818,11 @@
     });
     if(matches.length === 0){ wrap.innerHTML = ''; return; }
     wrap.innerHTML = matches.slice(0,6).map(m =>
-      `<span class="kw-autocomplete-chip" data-word="${escapeHtml(m.word)}">${m.icon} ${escapeHtml(m.word)}</span>`
+      `<span class="kw-autocomplete-chip" data-usadas="${m.usadas || 1}" data-word="${escapeHtml(m.word)}">${m.icon} ${escapeHtml(m.word)}</span>`
     ).join('');
     wrap.querySelectorAll('.kw-autocomplete-chip').forEach(chip => {
       chip.addEventListener('click', () => {
-        tokens[tokens.length - 1] = chip.dataset.word;
+        tokens.splice(-Number(chip.dataset.usadas), Number(chip.dataset.usadas), chip.dataset.word);
         input.value = tokens.join(' ') + ' ';
         wrap.innerHTML = '';
         input.focus();
