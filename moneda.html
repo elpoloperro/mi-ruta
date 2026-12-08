@@ -493,6 +493,9 @@
   .fp-del:hover{ color:var(--danger); }
   .fp-edit{ background:none; border:none; color:var(--ink-soft); cursor:pointer; font-size:13px; flex-shrink:0; }
   .fp-edit:hover{ color:var(--coin); }
+  .fp-edit-actions{ display:flex; gap:8px; flex:1 0 100%; justify-content:flex-end; }
+  .fp-edit-actions button{ min-height:36px; padding:0 16px; }
+  .fp-edit-actions .edit-cancel{ background:none; color:var(--ink-soft); border:1px solid var(--paper-line); }
   .fp-amount-edit{ cursor:pointer; border-bottom:1px dotted var(--ink-soft); }
   .fp-amount-edit:hover{ color:var(--coin); border-color:var(--coin); }
   .fp-amount-input{
@@ -1104,8 +1107,10 @@
       <input type="text" class="budget-input" id="editFpDueDay" placeholder="Día venc.">
       <select id="editFpCat"></select>
       <select id="editFpMethod" title="Método de pago de este mes"></select>
-      <button id="saveFpEditBtn">Guardar</button>
-      <button id="cancelFpEditBtn" class="edit-cancel">Cancelar</button>
+      <div class="fp-edit-actions">
+        <button id="saveFpEditBtn">Guardar</button>
+        <button id="cancelFpEditBtn" class="edit-cancel">Cancelar</button>
+      </div>
     </div>
     <div id="fixedPayments"></div>
   </div>
@@ -4834,6 +4839,9 @@
       `;
       card.addEventListener('click', async (e) => {
         if(e.target.closest('.fp-del') || e.target.closest('.fp-edit') || e.target.closest('.fp-amount-edit')) return;
+        // Si un gasto ya lo da por pagado, tocar no cambia nada a la vista: se explica en vez de marcar.
+        const pago = monthMovements(viewDate).find(mv => fixedPaymentMatch(fp, mv));
+        if(pago){ showActionToast(`Pagado por el gasto "${pago.raw}" · ${fmt(pago.amount)}`); return; }
         await toggleFixedPaid(fp);
         render();
       });
