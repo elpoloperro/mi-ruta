@@ -672,10 +672,11 @@
   .veh-note-det .veh-local-note{ margin-top:6px; }
   /* Recuadro del vehículo: solo borde, sin fondo propio, para no competir con los controles que
      tiene adentro (que ya usan var(--card)). */
-  .veh-head-box{ border:1px solid var(--paper-line); border-radius:10px; padding:10px 10px 2px 10px; margin-bottom:12px; }
-  /* El select ocupa el ancho libre que queda después de "Patente": así el nombre y los kilómetros
-     entran completos en vez de cortarse, que es para lo que estaba ese espacio vacío. */
-  #vehSelect{ flex:0 1 auto; min-width:0; }
+  .veh-head-box{ border:1px solid var(--paper-line); border-radius:10px; padding:10px; margin-bottom:12px; }
+  /* Selector y "⋮" siempre en el mismo renglón: el selector cede (y recorta con "…") en pantallas angostas. */
+  #vehSelect{ flex:1 1 0; min-width:0; }
+  .veh-head-box .veh-veh-row{ flex-wrap:nowrap; margin-bottom:0; }
+  .veh-head-box .veh-menu-btn{ min-width:44px; }
   .veh-oculto{ display:none; }
   /* min-width:0 anula los 92px que .veh-type-btn impone para los botones grandes: este solo tiene "⋮"
      y, si ocupa de más, le roba al nombre del vehículo y la fila se parte en dos. */
