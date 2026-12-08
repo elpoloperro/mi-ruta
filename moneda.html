@@ -3853,6 +3853,13 @@
     document.getElementById('editFpRow').dataset.id = id;
     newFpRow.style.display = 'none';
     document.getElementById('editFpRow').style.display = 'flex';
+    ubicarFpEdit();
+    document.getElementById('editFpRow').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  function ubicarFpEdit(){
+    const row = document.getElementById('editFpRow');
+    const card = [...fixedPaymentsEl.querySelectorAll('.fp-card')].find(c => c.dataset.id === row.dataset.id);
+    if(card) card.after(row);
   }
   function populateFilterOptions(){
     filterCat.innerHTML = '<option value="">Todas</option>' + categories.map(c => `<option value="${c.key}">${c.icon} ${c.label}</option>`).join('');
@@ -4773,6 +4780,9 @@
       fpSummary.innerHTML = totalChip + summaryChip + chips;
     }
 
+    // El formulario de edición vive debajo de la tarjeta que se edita: se saca antes de vaciar la lista.
+    const editRow = document.getElementById('editFpRow');
+    fixedPaymentsEl.before(editRow);
     fixedPaymentsEl.innerHTML = '';
     results.forEach(({fp, paid, overdue}) => {
       const cat = findCategory(fp.category);
@@ -4788,12 +4798,15 @@
       const dueText = fp.dueDay > 0 ? ` · vence día ${fp.dueDay}` : '';
       const statusText = paid ? '✅ Pagado' : (overdue ? '⚠️ Atrasado' : '⏳ Pendiente');
       const statusClass = paid ? 'fp-paid' : (overdue ? 'fp-overdue' : '');
+      const pago = monthMovements(viewDate).find(mv => fixedPaymentMatch(fp, mv));
+      const methodText = pago ? ` · ${pago.method ? '💳 ' + escapeHtml(pago.method) : 'sin método'}` : '';
+      card.dataset.id = fp.id;
       card.innerHTML = `
         <div class="fp-left">
           <span class="icon">${fp.icon}</span>
           <div class="fp-info">
             <div class="fp-name">${escapeHtml(fp.name)}</div>
-            <div class="fp-meta">${cat.icon} ${cat.label} · <span class="fp-amount-edit" title="Tocar para editar el monto">${amountText}</span>${dueText}</div>
+            <div class="fp-meta">${cat.icon} ${cat.label} · <span class="fp-amount-edit" title="Tocar para editar el monto">${amountText}</span>${dueText}${methodText}</div>
           </div>
         </div>
         <div class="fp-right">
@@ -4829,6 +4842,7 @@
       });
       fixedPaymentsEl.appendChild(card);
     });
+    if(editRow.style.display !== 'none') ubicarFpEdit();
   }
 
   function startInlineAmountEdit(span, fp){
