@@ -3946,9 +3946,15 @@
 
   // ---- Banners: daily reminder + weekly summary ----
   // Llevar a la pantalla y el apartado que corresponde al aviso, y resaltarlo un momento.
-  function irA(destino){
+  function irA(destino, vehiculo){
     const pasos = {
-      vehiculo: () => { switchTab('vehicle'); setVehSectionOpen(true); return document.getElementById('vehReminders'); },
+      vehiculo: () => {
+        switchTab('vehicle'); setVehSectionOpen(true);
+        // El aviso es de un vehículo puntual: se cambia el selector a ese vehículo para que aparezca su recordatorio.
+        if(vehiculo && vehiculo !== currentVehicle && allVehicles().includes(vehiculo)){
+          currentVehicle = vehiculo; saveVehicleState(); populateVehSelect(); renderVehEntries(); applyLastFuelType(currentVehicle);
+        }
+        return document.getElementById('vehReminders'); },
       pagosfijos: () => { switchTab('home'); setFpSectionOpen(true); return document.getElementById('fpSectionToggle'); },
       backup: () => { switchTab('settings'); return document.getElementById('backupBtn'); },
       anotar: () => { switchTab('home'); return input; },
@@ -3962,9 +3968,9 @@
       if(destino === 'anotar') el.focus();
     }, 80);
   }
-  function bannerLink(b, destino){
+  function bannerLink(b, destino, vehiculo){
     b.classList.add('banner-link');
-    b.addEventListener('click', (e) => { if(!e.target.closest('.banner-close')) irA(destino); });
+    b.addEventListener('click', (e) => { if(!e.target.closest('.banner-close')) irA(destino, vehiculo); });
   }
   function renderBanners(){
     bannersEl.innerHTML = '';
@@ -3983,7 +3989,7 @@
       b.className = 'banner' + (info.status === 'overdue' ? ' warn-b' : '');
       b.innerHTML = `<span>${info.status === 'overdue' ? '🔧⚠️' : '🔧'} ${escapeHtml(r.vehicle)} — ${escapeHtml(r.title || r.type)}: ${info.text}</span><button class="banner-close">✕</button>`;
       b.querySelector('.banner-close').addEventListener('click', () => b.remove());
-      bannerLink(b, 'vehiculo');
+      bannerLink(b, 'vehiculo', r.vehicle);
       bannersEl.appendChild(b);
     });
     if(fixedPayments.length > 0){
