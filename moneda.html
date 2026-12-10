@@ -156,6 +156,11 @@
   }
   .month-nav .month:hover{ color:var(--ink); }
 
+  /* En celular el selector de mes va dentro de la barra de arriba, entre el logo y los botones. */
+  .topbar .month-nav{ flex:1; min-width:0; margin:0; padding:0 4px; gap:2px; max-width:none; justify-content:center; }
+  .topbar .month-nav .month{ flex:0 1 auto; font-size:10.5px; letter-spacing:0.06em; white-space:nowrap; padding:4px 2px; }
+  .topbar .month-nav button{ width:28px; height:32px; }
+
   /* Selector de mes/año */
   .month-picker-card{ width:min(320px, 90vw); }
   .month-picker-year{
@@ -1007,6 +1012,7 @@
     <div class="month" id="monthLabel" title="Tocá para elegir mes y año"></div>
     <button id="nextMonth">→</button>
   </div>
+  <div id="monthNavHome" hidden></div>
 
   <nav class="side-nav" id="sideNav">
     <button class="nav-item active" data-tab="home"><span class="nav-ico">🏠</span><span>Inicio</span></button>
@@ -5483,6 +5489,18 @@
   backupBtn.addEventListener('click', exportBackup);
   restoreFile.addEventListener('change', (e) => { if(e.target.files[0]) importBackup(e.target.files[0]); e.target.value=''; });
 
+  (function(){
+    const nav = document.getElementById('monthNavBar');
+    const topbar = document.querySelector('.topbar');
+    const home = document.getElementById('monthNavHome');
+    const mq = window.matchMedia('(min-width:900px)');
+    const ubicar = () => {
+      if(mq.matches) home.before(nav);                          // PC: barra propia, como antes
+      else topbar.insertBefore(nav, topbar.querySelector('.topbar-right'));   // celular: dentro de la barra del logo
+    };
+    ubicar();
+    (mq.addEventListener ? mq.addEventListener('change', ubicar) : mq.addListener(ubicar));
+  })();
   document.getElementById('prevMonth').addEventListener('click', () => { viewDate.setMonth(viewDate.getMonth()-1); viewDate = new Date(viewDate); expandedDays = null; render(); });
   document.getElementById('nextMonth').addEventListener('click', () => {
     const now = new Date();
