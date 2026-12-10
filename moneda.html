@@ -188,6 +188,10 @@
   .month-picker-grid button:disabled{ opacity:0.3; cursor:default; }
 
   /* Banners */
+  .banner-link{ cursor:pointer; }
+  .banner-link:active{ transform:scale(0.99); }
+  .flash-destino{ animation:flashDestino 1.6s ease 1; }
+  @keyframes flashDestino{ 0%,60%{ box-shadow:0 0 0 3px var(--coin); } 100%{ box-shadow:0 0 0 3px transparent; } }
   .banner{
     border-radius:10px;
     padding:10px 14px;
@@ -1670,7 +1674,7 @@
       if(ok !== false) close();
     });
   }
-  function openConfirmModal(title, text, onConfirm){
+  function openConfirmModal(title, text, onConfirm, okLabel){
     confirmModalWrap.innerHTML = `
       <div class="modal-overlay">
         <div class="modal-card">
@@ -1678,7 +1682,7 @@
           <div class="modal-text">${text}</div>
           <div class="modal-btns">
             <button class="modal-btn-cancel" id="modalCancelBtn">Cancelar</button>
-            <button class="modal-btn-danger" id="modalOkBtn">Eliminar</button>
+            <button class="modal-btn-danger" id="modalOkBtn">${okLabel || 'Eliminar'}</button>
           </div>
         </div>
       </div>
@@ -3941,6 +3945,27 @@
   }
 
   // ---- Banners: daily reminder + weekly summary ----
+  // Llevar a la pantalla y el apartado que corresponde al aviso, y resaltarlo un momento.
+  function irA(destino){
+    const pasos = {
+      vehiculo: () => { switchTab('vehicle'); setVehSectionOpen(true); return document.getElementById('vehReminders'); },
+      pagosfijos: () => { switchTab('home'); setFpSectionOpen(true); return document.getElementById('fpSectionToggle'); },
+      backup: () => { switchTab('settings'); return document.getElementById('backupBtn'); },
+      anotar: () => { switchTab('home'); return input; },
+      finanzas: () => { switchTab('finanzas'); return null; }
+    };
+    const el = (pasos[destino] || (() => null))();
+    setTimeout(() => {
+      if(!el) return;
+      el.scrollIntoView({ behavior:'smooth', block:'center' });
+      el.classList.remove('flash-destino'); void el.offsetWidth; el.classList.add('flash-destino');
+      if(destino === 'anotar') el.focus();
+    }, 80);
+  }
+  function bannerLink(b, destino){
+    b.classList.add('banner-link');
+    b.addEventListener('click', (e) => { if(!e.target.closest('.banner-close')) irA(destino); });
+  }
   function renderBanners(){
     bannersEl.innerHTML = '';
     const now = new Date();
@@ -3950,6 +3975,7 @@
       b.className = 'banner warn-b';
       b.innerHTML = `<span>⏰ Todavía no anotaste nada hoy. ¿Te olvidaste de algún gasto?</span><button class="banner-close">✕</button>`;
       b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+      bannerLink(b, 'anotar');
       bannersEl.appendChild(b);
     }
     vehicleReminderAlerts().forEach(({ r, info }) => {
@@ -3957,6 +3983,7 @@
       b.className = 'banner' + (info.status === 'overdue' ? ' warn-b' : '');
       b.innerHTML = `<span>${info.status === 'overdue' ? '🔧⚠️' : '🔧'} ${escapeHtml(r.vehicle)} — ${escapeHtml(r.title || r.type)}: ${info.text}</span><button class="banner-close">✕</button>`;
       b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+      bannerLink(b, 'vehiculo');
       bannersEl.appendChild(b);
     });
     if(fixedPayments.length > 0){
@@ -3967,6 +3994,7 @@
         b.className = 'banner warn-b';
         b.innerHTML = `<span>⚠️ Pagos fijos atrasados este mes: ${names}.</span><button class="banner-close">✕</button>`;
         b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+        bannerLink(b, 'pagosfijos');
         bannersEl.appendChild(b);
       }
     }
@@ -3988,6 +4016,7 @@
         b.className = 'banner';
         b.innerHTML = `<span>${msg}</span><button class="banner-close">✕</button>`;
         b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+        bannerLink(b, 'finanzas');
         bannersEl.appendChild(b);
       }
     }
@@ -4010,6 +4039,7 @@
         b.className = 'banner';
         b.innerHTML = `<span>${msg}</span><button class="banner-close">✕</button>`;
         b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+        bannerLink(b, 'finanzas');
         bannersEl.appendChild(b);
       }
     }
@@ -4020,8 +4050,9 @@
       if(daysSince === null || daysSince >= 14){
         const b = document.createElement('div');
         b.className = 'banner warn-b';
-        b.innerHTML = `<span>💾 Hace rato no hacés un backup. Convendría exportar una copia por las dudas.</span><button class="banner-close">✕</button>`;
+        b.innerHTML = `<span>💾 Hace rato no hacés un backup. Convendría exportar una copia por las dudas. <u>Tocá para ir</u></span><button class="banner-close">✕</button>`;
         b.querySelector('.banner-close').addEventListener('click', () => b.remove());
+        bannerLink(b, 'backup');
         bannersEl.appendChild(b);
       }
     }
@@ -4892,13 +4923,26 @@
       `;
       card.addEventListener('click', async (e) => {
         if(e.target.closest('.fp-del') || e.target.closest('.fp-edit') || e.target.closest('.fp-amount-edit')) return;
-        // Si un gasto ya lo da por pagado, tocar no cambia nada a la vista: se explica en vez de marcar.
+        // Pagado -> se pide confirmación para volver a Pendiente (y si lo pagó un gasto, ese gasto se borra).
+        // Pendiente/Atrasado -> se abre el cuadro de pago (monto, fecha, método), que también se puede cancelar.
         const pago = monthMovements(viewDate).find(mv => fixedPaymentMatch(fp, mv));
-        if(pago){ showActionToast(`Pagado por el gasto "${pago.raw}" · ${fmt(pago.amount)}`); return; }
-        // Pendiente -> se pide monto, fecha y método y se crea el movimiento (la tarjeta pasa sola a Pagado).
-        // Si estaba marcado a mano, tocar lo desmarca como siempre.
-        if((fp.paidMonths || []).includes(monthKeyOf(viewDate))){ await toggleFixedPaid(fp); render(); return; }
-        pagarPagoFijo(fp);
+        const manual = (fp.paidMonths || []).includes(monthKeyOf(viewDate));
+        if(pago){
+          const dia = new Date(pago.date).toLocaleDateString('es-AR', { day:'numeric', month:'numeric' });
+          openConfirmModal(`¿Volver "${escapeHtml(fp.name)}" a pendiente?`,
+            `Se va a borrar el gasto "${escapeHtml(pago.raw)}" de ${fmt(pago.amount)} del ${dia}, porque es el que dio este pago por hecho.`,
+            async () => {
+              movements = movements.filter(m => m.id !== pago.id);
+              fp.paidMonths = (fp.paidMonths || []).filter(k => k !== monthKeyOf(viewDate));
+              await saveMovements(); await saveFixedPayments();
+              render(); showActionToast(`"${fp.name}" volvió a pendiente`);
+            }, 'Volver a pendiente');
+        } else if(manual){
+          openConfirmModal(`¿Volver "${escapeHtml(fp.name)}" a pendiente?`, 'Solo se desmarca el pago; no hay ningún gasto cargado para borrar.',
+            async () => { await toggleFixedPaid(fp); render(); }, 'Volver a pendiente');
+        } else {
+          pagarPagoFijo(fp);
+        }
       });
       card.querySelector('.fp-edit').addEventListener('click', (e) => {
         e.stopPropagation();
