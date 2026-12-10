@@ -3875,6 +3875,26 @@
       return s + (actual || 0);
     }, 0);
   }
+  function pagarPagoFijo(fp){
+    const metodos = [{value:'', label:'Sin método'}].concat(paymentMethods.map(m => ({value:m, label:m})));
+    openFormModal(`Pagar "${escapeHtml(fp.name)}"`, [
+      {id:'monto', label:'Monto', type:'number', value: fp.amount > 0 ? fp.amount : '', placeholder:'Ej: 94685'},
+      {id:'fecha', label:'Fecha', type:'date', value: todayKey()},
+      {id:'metodo', label:'Método de pago', type:'select', value:'', options: metodos}
+    ], async (v) => {
+      const monto = parseFloat(String(v.monto).replace(',', '.'));
+      if(!(monto > 0)){ showActionToast('Poné el monto del pago'); return false; }
+      const [yy,mm,dd] = (v.fecha || todayKey()).split('-').map(Number);
+      const d = new Date(); d.setFullYear(yy, mm-1, dd);
+      const entry = { id: Date.now(), amount: monto, category: fp.category, raw: fp.name, note: '', isIncome: false, date: toLocalISOString(d) };
+      if(v.metodo) entry.method = v.metodo;
+      movements.push(entry);
+      if(expandedDays) expandedDays.add(localDayKey(entry.date));
+      await saveMovements();
+      render();
+      showActionToast(`Anotado: ${fp.name} · ${fmt(monto)}`);
+    }, 'Anotar pago');
+  }
   async function toggleFixedPaid(fp){
     const mk = monthKeyOf(viewDate);
     fp.paidMonths = fp.paidMonths || [];
@@ -4869,8 +4889,10 @@
         // Si un gasto ya lo da por pagado, tocar no cambia nada a la vista: se explica en vez de marcar.
         const pago = monthMovements(viewDate).find(mv => fixedPaymentMatch(fp, mv));
         if(pago){ showActionToast(`Pagado por el gasto "${pago.raw}" · ${fmt(pago.amount)}`); return; }
-        await toggleFixedPaid(fp);
-        render();
+        // Pendiente -> se pide monto, fecha y método y se crea el movimiento (la tarjeta pasa sola a Pagado).
+        // Si estaba marcado a mano, tocar lo desmarca como siempre.
+        if((fp.paidMonths || []).includes(monthKeyOf(viewDate))){ await toggleFixedPaid(fp); render(); return; }
+        pagarPagoFijo(fp);
       });
       card.querySelector('.fp-edit').addEventListener('click', (e) => {
         e.stopPropagation();
