@@ -5927,7 +5927,18 @@
       const top = ref.top - ((vv ? vv.offsetTop : 0) + arriba);
       if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'auto' });
     };
-    const programar = () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); t1 = setTimeout(acomodar, 250); t2 = setTimeout(acomodar, 600); t3 = setTimeout(acomodar, 1100); };
+    // Chrome, por su cuenta, centra el campo tocado cuando termina de abrir el teclado (a veces pasado un segundo) y pisa
+    // el acomodo. Durante unos segundos después de tocar, cada vez que el scroll se frena se vuelve a acomodar.
+    let activoHasta = 0, tScroll;
+    const programar = () => {
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+      activoHasta = Date.now() + 3000;
+      t1 = setTimeout(acomodar, 250); t2 = setTimeout(acomodar, 600); t3 = setTimeout(acomodar, 1100);
+    };
+    window.addEventListener('scroll', () => {
+      if(Date.now() > activoHasta) return;
+      clearTimeout(tScroll); tScroll = setTimeout(acomodar, 140);
+    }, { passive:true });
     // Tocar un campo que ya tenía el cursor (el teclado estaba cerrado) no dispara "focusin": se escucha también el toque.
     box.addEventListener('click', (e) => {
       if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
