@@ -192,8 +192,9 @@
   .veh-factura-datos{ min-width:0; }
   .veh-factura-etq{ font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); }
   .veh-factura-nombre{ font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .veh-factura-cuit{ font-size:24px; font-weight:700; letter-spacing:0.04em; color:var(--ink); font-variant-numeric:tabular-nums; }
-  .veh-factura-btn{ flex:none; min-width:0; }
+  .veh-factura-cuit{ white-space:nowrap; font-size:min(24px, 6.4vw); font-weight:700; letter-spacing:0.04em; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .veh-factura .veh-factura-btn{ flex:none; min-width:0; width:44px; padding:0; }
+  .veh-factura-datos{ flex:1 1 auto; }
   .banner-link{ cursor:pointer; }
   .banner-link:active{ transform:scale(0.99); }
   .flash-destino{ animation:flashDestino 1.6s ease 1; }
@@ -662,6 +663,17 @@
   /* Letra más grande en toda la pantalla de Vehículo — zoom escala texto, botones e íconos juntos y de
      forma proporcional, en vez de tener que subir a mano cada font-size suelto. Subido de 1.1 a 1.2. */
   #screen-vehicle{ zoom:1.15; }
+  /* Carga más compacta: el botón de guardar y los espacios vacíos ocupaban de más y obligaban a subir el scroll. */
+  .veh-carga-box .btn-save{ padding:9px 14px; font-size:14px; border-radius:10px; box-shadow:none; }
+  .veh-carga-box .veh-photo-label{ padding:7px 6px; font-size:12.5px; }
+  .veh-carga-box .veh-photo-preview:empty, .veh-carga-box .veh-local-note:empty{ display:none; }
+  .veh-carga-box .veh-type-btns{ margin-bottom:6px; }
+  #screen-vehicle .veh-head-box{ margin-bottom:6px; padding:6px; }
+  #screen-vehicle .veh-carga-box{ padding-top:6px; padding-bottom:6px; margin-bottom:10px; }
+  .veh-carga-box .veh-photo-preview{ margin:2px 0 6px 0; }
+  .veh-carga-box .veh-local-note{ margin:2px 0 6px 0; }
+  .veh-carga-box .veh-form .new-cat-row{ margin-bottom:6px; }
+  .veh-carga-box{ padding-bottom:8px; margin-bottom:10px; }
   .veh-photo-label{
     flex:1; border:1px dashed var(--paper-line); border-radius:10px; padding:9px 10px;
     font-size:12px; color:var(--ink-soft); cursor:pointer; text-align:center;
@@ -1187,6 +1199,8 @@
     <details class="veh-note-det"><summary>ⓘ Fotos y sincronización</summary>
       <div class="veh-local-note">Si tenés Cloudinary configurado, las fotos se suben a la nube y el link se sincroniza entre dispositivos. Sin Cloudinary, las fotos quedan guardadas solo en este dispositivo. Los datos numéricos siempre se sincronizan como cualquier movimiento. Los recordatorios, las plantillas y las patentes también se sincronizan entre dispositivos.</div>
     </details>
+    <!-- Nota fija con los datos que piden en la estación para el descuento de IVA. Va arriba del vehículo para que, con el teclado abierto, sea lo primero que sale de la vista. Queda solo en este dispositivo. -->
+    <div class="veh-factura" id="vehFactura"></div>
     <!-- Qué vehículo y sus datos, en su propio recuadro: separa de un vistazo "de qué auto estamos
          hablando" de lo que viene abajo, que es qué se le carga (combustible, peaje o mantenimiento). -->
     <div class="veh-head-box">
@@ -1200,8 +1214,6 @@
         <button type="button" class="veh-type-btn veh-oculto" id="vehAddVehicleBtn">+ Vehículo</button>
       </div>
     </div>
-    <!-- Nota fija con los datos que piden en la estación para el descuento de IVA. Queda solo en este dispositivo. -->
-    <div class="veh-factura" id="vehFactura"></div>
     <!-- Todo lo que es "cargar algo" vive en un recuadro con fondo propio: de un vistazo se distingue
          del resto de la pantalla (el vehículo arriba, las estadísticas abajo). -->
     <div class="veh-carga-box">
@@ -5888,16 +5900,27 @@
   (function(){
     const box = document.querySelector('.veh-carga-box');
     if(!box || !window.matchMedia('(pointer:coarse)').matches) return;
-    let t1, t2;
+    let t1, t2, t3;
     const acomodar = () => {
       if(!box.contains(document.activeElement)) return;
       const vv = window.visualViewport;
       const bar = document.querySelector('.topbar');
-      const arriba = (bar && bar.offsetParent !== null ? bar.getBoundingClientRect().height : 0) + 6;
-      const top = box.getBoundingClientRect().top - ((vv ? vv.offsetTop : 0) + arriba);
-      if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'smooth' });
+      // La barra de arriba solo ocupa lugar si sigue visible; si ya se fue con el scroll, no se reserva.
+      // Con el teclado, el navegador a veces corre la parte visible y la barra queda fuera de ella: se descuenta eso.
+      const arriba = (bar && bar.offsetParent !== null ? Math.max(0, bar.getBoundingClientRect().bottom - (vv ? vv.offsetTop : 0)) : 0) + 6;
+      const visible = (vv ? vv.height : window.innerHeight) - arriba - 6;
+      const cab = document.querySelector('.veh-head-box').getBoundingClientRect();
+      const caja = box.getBoundingClientRect();
+      // Se muestra desde el vehículo que se está cargando; si con eso no entra el formulario entero, se arranca en el formulario.
+      const ref = (caja.bottom - cab.top <= visible) ? cab : caja;
+      const top = ref.top - ((vv ? vv.offsetTop : 0) + arriba);
+      if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'auto' });
     };
-    const programar = () => { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(acomodar, 280); t2 = setTimeout(acomodar, 700); };
+    const programar = () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); t1 = setTimeout(acomodar, 250); t2 = setTimeout(acomodar, 600); t3 = setTimeout(acomodar, 1100); };
+    // Tocar un campo que ya tenía el cursor (el teclado estaba cerrado) no dispara "focusin": se escucha también el toque.
+    box.addEventListener('click', (e) => {
+      if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
+    });
     box.addEventListener('focusin', (e) => {
       if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
     });
