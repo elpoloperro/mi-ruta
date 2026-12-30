@@ -5920,7 +5920,10 @@
       const caja = box.getBoundingClientRect();
       // Se muestra, en este orden de preferencia, desde la nota del CUIT, desde el vehículo, o desde el formulario:
       // el primero con el que entra todo hasta "Guardar" arriba del teclado.
-      const ref = (caja.bottom - nota.top <= visible) ? nota : (caja.bottom - cab.top <= visible) ? cab : caja;
+      // Se mide hasta el botón Guardar visible (no hasta el borde de la caja, que tiene un espacio vacío abajo).
+      const btns = Array.from(box.querySelectorAll('.btn-save')).filter(x => x.offsetParent !== null);
+      const fondo = (btns.length ? Math.max(...btns.map(x => x.getBoundingClientRect().bottom)) : caja.bottom) + 10;
+      const ref = (fondo - nota.top <= visible) ? nota : (fondo - cab.top <= visible) ? cab : caja;
       const top = ref.top - ((vv ? vv.offsetTop : 0) + arriba);
       if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'auto' });
     };
