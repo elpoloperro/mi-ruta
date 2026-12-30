@@ -188,12 +188,14 @@
   .month-picker-grid button:disabled{ opacity:0.3; cursor:default; }
 
   /* Banners */
-  .veh-factura{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 14px; border:1px dashed var(--paper-line); border-radius:12px; }
+  .veh-factura{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding:6px 12px; border:1px dashed var(--paper-line); border-radius:12px; }
   .veh-factura-datos{ min-width:0; }
-  .veh-factura-etq{ font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); }
+  .veh-factura-etq{ font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); margin-right:6px; }
   .veh-factura-nombre{ font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .veh-factura-cuit{ white-space:nowrap; font-size:min(24px, 6.4vw); font-weight:700; letter-spacing:0.04em; color:var(--ink); font-variant-numeric:tabular-nums; }
-  .veh-factura .veh-factura-btn{ flex:none; min-width:0; width:44px; padding:0; }
+  .veh-factura-cuit{ white-space:nowrap; font-size:min(22px, 6vw); line-height:1.2; font-weight:700; letter-spacing:0.04em; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .veh-factura .veh-factura-btn{ flex:none; min-width:0; width:40px; padding:6px 0; }
+  /* Con el teclado abierto la barra de arriba se esconde para ganar lugar (sin mover el resto de la pantalla). */
+  .teclado-carga .topbar{ transform:translateY(-110%); transition:transform .15s; }
   .veh-factura-datos{ flex:1 1 auto; }
   .banner-link{ cursor:pointer; }
   .banner-link:active{ transform:scale(0.99); }
@@ -666,6 +668,10 @@
   /* Carga más compacta: el botón de guardar y los espacios vacíos ocupaban de más y obligaban a subir el scroll. */
   .veh-carga-box .btn-save{ padding:9px 14px; font-size:14px; border-radius:10px; box-shadow:none; }
   .veh-carga-box .veh-photo-label{ padding:7px 6px; font-size:12.5px; }
+  .veh-acciones{ display:flex; gap:6px; align-items:stretch; margin:2px 0 6px; }
+  .veh-acciones .veh-icon-btn{ flex:none; width:46px; min-width:0; padding:0; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .veh-acciones .btn-save{ flex:1; width:auto !important; margin:0 !important; }
+  .veh-carga-box .veh-local-note#vehFuelReadStatus{ min-height:0; }
   .veh-carga-box .veh-photo-preview:empty, .veh-carga-box .veh-local-note:empty{ display:none; }
   .veh-carga-box .veh-type-btns{ margin-bottom:6px; }
   #screen-vehicle .veh-head-box{ margin-bottom:6px; padding:6px; }
@@ -1243,15 +1249,15 @@
         <input type="text" class="budget-input" id="vehFuelPrice" placeholder="Precio x litro" inputmode="decimal">
         <input type="text" class="budget-input" id="vehFuelTotal" placeholder="Total" inputmode="decimal">
       </div>
-      <div class="new-cat-row">
-        <label class="veh-photo-label" for="vehFuelPhoto">📷 Sacar foto</label>
+      <div class="veh-acciones">
+        <label class="veh-photo-label veh-icon-btn" for="vehFuelPhoto" title="Sacar foto" aria-label="Sacar foto">📷</label>
         <input type="file" accept="image/*" capture="environment" id="vehFuelPhoto" style="display:none;">
-        <label class="veh-photo-label" for="vehFuelPhotoFile">🖼 Elegir de archivos</label>
+        <label class="veh-photo-label veh-icon-btn" for="vehFuelPhotoFile" title="Elegir de archivos" aria-label="Elegir de archivos">🖼</label>
         <input type="file" accept="image/*" id="vehFuelPhotoFile" style="display:none;">
+        <button id="addFuelBtn" class="btn-save">Guardar carga</button>
       </div>
       <div class="veh-photo-preview" id="vehFuelPhotoPreview"></div>
-      <div class="veh-local-note" id="vehFuelReadStatus" style="min-height:14px;"></div>
-      <button id="addFuelBtn" class="btn-save" style="width:100%;">Guardar carga</button>
+      <div class="veh-local-note" id="vehFuelReadStatus"></div>
     </div>
     <div class="veh-form" id="vehTollForm" style="display:none;">
       <div class="veh-local-note" style="margin-top:0;">Tocá una plantilla para cargar el peaje al instante con la fecha de hoy.</div>
@@ -1299,15 +1305,15 @@
       <div class="new-cat-row">
         <input type="text" class="name-input" id="vehMaintNote" placeholder="Detalle (ej: repuesto tal)">
       </div>
-      <div class="new-cat-row">
-        <label class="veh-photo-label" for="vehMaintPhoto">📷 Sacar foto</label>
+      <div id="vehMaintRemBox"></div>
+      <div class="veh-acciones">
+        <label class="veh-photo-label veh-icon-btn" for="vehMaintPhoto" title="Sacar foto" aria-label="Sacar foto">📷</label>
         <input type="file" accept="image/*" capture="environment" id="vehMaintPhoto" style="display:none;">
-        <label class="veh-photo-label" for="vehMaintPhotoFile">🖼 Elegir de archivos</label>
+        <label class="veh-photo-label veh-icon-btn" for="vehMaintPhotoFile" title="Elegir de archivos" aria-label="Elegir de archivos">🖼</label>
         <input type="file" accept="image/*" multiple id="vehMaintPhotoFile" style="display:none;">
+        <button id="addMaintBtn" class="btn-save">Guardar mantenimiento</button>
       </div>
       <div class="veh-photo-preview" id="vehMaintPhotoPreview"></div>
-      <div id="vehMaintRemBox"></div>
-      <button id="addMaintBtn" class="btn-save" style="width:100%;margin-top:6px;">Guardar mantenimiento</button>
       <button type="button" class="veh-type-btn" id="saveMaintTplBtn" style="width:100%;margin-top:6px;">★ Guardar como plantilla</button>
     </div>
     </div><!-- /.veh-carga-box -->
@@ -2513,8 +2519,7 @@
     if(!d.cuit && !d.nombre){
       el.innerHTML = '<button type="button" class="veh-type-btn veh-factura-btn" id="vehFacturaEdit" style="width:100%">+ Datos para el descuento de IVA (nombre y CUIT)</button>';
     } else {
-      el.innerHTML = `<div class="veh-factura-datos"><div class="veh-factura-etq">Para el descuento de IVA</div>
-        <div class="veh-factura-nombre">${escapeHtml(d.nombre || '')}</div>
+      el.innerHTML = `<div class="veh-factura-datos"><div class="veh-factura-nombre"><span class="veh-factura-etq">IVA</span>${escapeHtml(d.nombre || '')}</div>
         <div class="veh-factura-cuit">${escapeHtml(formatoCuit(d.cuit))}</div></div>
         <button type="button" class="veh-type-btn veh-factura-btn" id="vehFacturaEdit" aria-label="Editar datos">✎</button>`;
     }
@@ -5900,19 +5905,22 @@
   (function(){
     const box = document.querySelector('.veh-carga-box');
     if(!box || !window.matchMedia('(pointer:coarse)').matches) return;
-    let t1, t2, t3;
+    let t1, t2, t3, tOff;
+    const root = document.documentElement;
     const acomodar = () => {
       if(!box.contains(document.activeElement)) return;
       const vv = window.visualViewport;
       const bar = document.querySelector('.topbar');
       // La barra de arriba solo ocupa lugar si sigue visible; si ya se fue con el scroll, no se reserva.
       // Con el teclado, el navegador a veces corre la parte visible y la barra queda fuera de ella: se descuenta eso.
-      const arriba = (bar && bar.offsetParent !== null ? Math.max(0, bar.getBoundingClientRect().bottom - (vv ? vv.offsetTop : 0)) : 0) + 6;
+      const arriba = (root.classList.contains('teclado-carga') ? 0 : bar && bar.offsetParent !== null ? Math.max(0, bar.getBoundingClientRect().bottom - (vv ? vv.offsetTop : 0)) : 0) + 6;
       const visible = (vv ? vv.height : window.innerHeight) - arriba - 6;
+      const nota = document.getElementById('vehFactura').getBoundingClientRect();
       const cab = document.querySelector('.veh-head-box').getBoundingClientRect();
       const caja = box.getBoundingClientRect();
-      // Se muestra desde el vehículo que se está cargando; si con eso no entra el formulario entero, se arranca en el formulario.
-      const ref = (caja.bottom - cab.top <= visible) ? cab : caja;
+      // Se muestra, en este orden de preferencia, desde la nota del CUIT, desde el vehículo, o desde el formulario:
+      // el primero con el que entra todo hasta "Guardar" arriba del teclado.
+      const ref = (caja.bottom - nota.top <= visible) ? nota : (caja.bottom - cab.top <= visible) ? cab : caja;
       const top = ref.top - ((vv ? vv.offsetTop : 0) + arriba);
       if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'auto' });
     };
@@ -5922,8 +5930,12 @@
       if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
     });
     box.addEventListener('focusin', (e) => {
-      if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
+      if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')){
+        clearTimeout(tOff); root.classList.add('teclado-carga'); programar();
+      }
     });
+    // Al salir del último campo (se cerró el teclado) vuelve la barra de arriba.
+    box.addEventListener('focusout', () => { clearTimeout(tOff); tOff = setTimeout(() => { if(!box.contains(document.activeElement)) root.classList.remove('teclado-carga'); }, 250); });
     if(window.visualViewport) window.visualViewport.addEventListener('resize', () => { if(box.contains(document.activeElement)) programar(); });
   })();
   renderDatosFactura();
