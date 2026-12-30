@@ -188,6 +188,12 @@
   .month-picker-grid button:disabled{ opacity:0.3; cursor:default; }
 
   /* Banners */
+  .veh-factura{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 14px; border:1px dashed var(--paper-line); border-radius:12px; }
+  .veh-factura-datos{ min-width:0; }
+  .veh-factura-etq{ font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); }
+  .veh-factura-nombre{ font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .veh-factura-cuit{ font-size:24px; font-weight:700; letter-spacing:0.04em; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .veh-factura-btn{ flex:none; min-width:0; }
   .banner-link{ cursor:pointer; }
   .banner-link:active{ transform:scale(0.99); }
   .flash-destino{ animation:flashDestino 1.6s ease 1; }
@@ -1194,6 +1200,8 @@
         <button type="button" class="veh-type-btn veh-oculto" id="vehAddVehicleBtn">+ Vehículo</button>
       </div>
     </div>
+    <!-- Nota fija con los datos que piden en la estación para el descuento de IVA. Queda solo en este dispositivo. -->
+    <div class="veh-factura" id="vehFactura"></div>
     <!-- Todo lo que es "cargar algo" vive en un recuadro con fondo propio: de un vistazo se distingue
          del resto de la pantalla (el vehículo arriba, las estadísticas abajo). -->
     <div class="veh-carga-box">
@@ -2483,6 +2491,32 @@
     if(Array.isArray(cloud.vehicles) && cloud.vehicles.length){ vehicles = cloud.vehicles; changed = true; }
     if(changed){ persistVehicleLocal(); vehSyncSnap = vehSyncSnapshot(); }
     return changed;
+  }
+  // Datos para el descuento de IVA en el combustible (nombre y apellido + CUIT).
+  function leerDatosFactura(){ try{ return JSON.parse(localStorage.getItem('moneda_datos_factura') || '{}') || {}; }catch(e){ return {}; } }
+  function formatoCuit(c){ const d = String(c || '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0,2)}-${d.slice(2,10)}-${d.slice(10)}` : (c || ''); }
+  function renderDatosFactura(){
+    const el = document.getElementById('vehFactura'); if(!el) return;
+    const d = leerDatosFactura();
+    if(!d.cuit && !d.nombre){
+      el.innerHTML = '<button type="button" class="veh-type-btn veh-factura-btn" id="vehFacturaEdit" style="width:100%">+ Datos para el descuento de IVA (nombre y CUIT)</button>';
+    } else {
+      el.innerHTML = `<div class="veh-factura-datos"><div class="veh-factura-etq">Para el descuento de IVA</div>
+        <div class="veh-factura-nombre">${escapeHtml(d.nombre || '')}</div>
+        <div class="veh-factura-cuit">${escapeHtml(formatoCuit(d.cuit))}</div></div>
+        <button type="button" class="veh-type-btn veh-factura-btn" id="vehFacturaEdit" aria-label="Editar datos">✎</button>`;
+    }
+    document.getElementById('vehFacturaEdit').addEventListener('click', () => {
+      const a = leerDatosFactura();
+      openFormModal('Datos para el descuento de IVA', [
+        { id:'n', label:'Nombre y apellido', value: a.nombre || '' },
+        { id:'c', label:'CUIT (solo números)', value: a.cuit || '', placeholder:'Ej: 20123456789' }
+      ], (v) => {
+        const cuit = String(v.c || '').replace(/[^\d-]/g, '');
+        try{ localStorage.setItem('moneda_datos_factura', JSON.stringify({ nombre: String(v.n || '').trim(), cuit })); }catch(e){}
+        renderDatosFactura();
+      });
+    });
   }
   function saveVehicleState(){
     try{
@@ -5489,7 +5523,7 @@
 
   function exportBackup(){
     const data = { movements, categories, quickButtons, fixedPayments, deletedIds,
-      vehicles, vehiclePlates, vehicleReminders, vehTemplates, currentVehicle, paymentMethods,
+      vehicles, vehiclePlates, vehicleReminders, vehTemplates, currentVehicle, paymentMethods, datosFactura: leerDatosFactura(),
       exportedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
     const url = URL.createObjectURL(blob);
@@ -5516,6 +5550,7 @@
       if(Array.isArray(data.vehicleReminders)) vehicleReminders = data.vehicleReminders;
       if(Array.isArray(data.vehTemplates)) vehTemplates = data.vehTemplates;
       if(data.currentVehicle) currentVehicle = data.currentVehicle;
+      if(data.datosFactura){ try{ localStorage.setItem('moneda_datos_factura', JSON.stringify(data.datosFactura)); }catch(e){} renderDatosFactura(); }
       if(Array.isArray(data.paymentMethods) && data.paymentMethods.length) paymentMethods = data.paymentMethods;
       await saveMovements(); await saveCategories(); await saveQuickButtons(); await saveFixedPayments(); await savePaymentMethods(); saveVehicleState();
       populateFilterOptions(); renderBanners(); render(); renderQuickButtons(); renderVehEntries(); renderPaymentMethods(); updateRawHistory();
@@ -5848,6 +5883,27 @@
     });
   };
   ['vehMaintPhoto','vehMaintPhotoFile'].forEach(id => document.getElementById(id).addEventListener('change', onMaintPhoto));
+  // En el celular, al tocar un campo de la carga (combustible, peaje, mantenimiento) se abre el teclado y tapaba la mitad
+  // del formulario. Se sube la pantalla para que la caja de carga quede entera, justo debajo de la barra de arriba.
+  (function(){
+    const box = document.querySelector('.veh-carga-box');
+    if(!box || !window.matchMedia('(pointer:coarse)').matches) return;
+    let t1, t2;
+    const acomodar = () => {
+      if(!box.contains(document.activeElement)) return;
+      const vv = window.visualViewport;
+      const bar = document.querySelector('.topbar');
+      const arriba = (bar && bar.offsetParent !== null ? bar.getBoundingClientRect().height : 0) + 6;
+      const top = box.getBoundingClientRect().top - ((vv ? vv.offsetTop : 0) + arriba);
+      if(Math.abs(top) > 4) window.scrollBy({ top, behavior:'smooth' });
+    };
+    const programar = () => { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(acomodar, 280); t2 = setTimeout(acomodar, 700); };
+    box.addEventListener('focusin', (e) => {
+      if(e.target.matches('input:not([type=date]):not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) programar();
+    });
+    if(window.visualViewport) window.visualViewport.addEventListener('resize', () => { if(box.contains(document.activeElement)) programar(); });
+  })();
+  renderDatosFactura();
   document.getElementById('vehSelect').addEventListener('change', (e) => {
     currentVehicle = e.target.value; saveVehicleState(); renderVehEntries();
     applyLastFuelType(currentVehicle);
